@@ -29,6 +29,17 @@ export function FormScreen({ title, subtitle, children }: { title: string; subti
   );
 }
 
+/** Scrollable container for forms inside a screen that already has a header. */
+export function FormBody({ children }: { children: ReactNode }) {
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        {children}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
 export function TextField({ label, ...props }: TextInputProps & { label: string }) {
   const colors = useColors();
   return (
@@ -52,10 +63,11 @@ export function Button({
   title: string;
   onPress: () => void;
   loading?: boolean;
-  variant?: "primary" | "plain";
+  variant?: "primary" | "plain" | "danger";
 }) {
   const colors = useColors();
   const primary = variant === "primary";
+  const textColor = primary ? colors.primaryText : variant === "danger" ? colors.danger : colors.primary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -68,9 +80,9 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={primary ? colors.primaryText : colors.primary} />
+        <ActivityIndicator color={textColor} />
       ) : (
-        <Text style={[styles.buttonText, { color: primary ? colors.primaryText : colors.primary }]}>{title}</Text>
+        <Text style={[styles.buttonText, { color: textColor }]}>{title}</Text>
       )}
     </Pressable>
   );
@@ -88,6 +100,7 @@ const styles = StyleSheet.create({
   screen: { flexGrow: 1, justifyContent: "center", padding: spacing.xl },
   title: { fontSize: 30, fontWeight: "700" },
   subtitle: { fontSize: 16, marginTop: spacing.sm },
+  body: { padding: spacing.xl, gap: spacing.lg },
   fields: { marginTop: spacing.xxl, gap: spacing.lg },
   field: { gap: spacing.xs },
   label: { fontSize: 14, fontWeight: "600" },

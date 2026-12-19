@@ -1,12 +1,24 @@
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { SplashScreen, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { useColors } from "@/constants/theme";
 import { pingApi } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
+import { CACHE_MAX_AGE, persister, queryClient } from "@/lib/query-client";
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  return (
+    <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: CACHE_MAX_AGE }}>
+      <RootNavigator />
+    </PersistQueryClientProvider>
+  );
+}
+
+function RootNavigator() {
+  const colors = useColors();
   const { data: session, isPending } = authClient.useSession();
   const loggedIn = !!session;
 
@@ -25,13 +37,26 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: colors.background },
+          headerTintColor: colors.primary,
+          headerTitleStyle: { color: colors.text },
+          headerShadowVisible: false,
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
         <Stack.Protected guard={loggedIn}>
-          <Stack.Screen name="index" />
+          <Stack.Screen name="index" options={{ title: session?.user.name ?? "SariLook" }} />
+          <Stack.Screen name="items/new" options={{ title: "Add item", presentation: "modal" }} />
+          <Stack.Screen name="items/[id]" options={{ title: "Edit item", presentation: "modal" }} />
+          <Stack.Screen name="categories/index" options={{ title: "Categories" }} />
+          <Stack.Screen name="categories/new" options={{ title: "Add category", presentation: "modal" }} />
+          <Stack.Screen name="categories/[id]" options={{ title: "Rename category", presentation: "modal" }} />
         </Stack.Protected>
         <Stack.Protected guard={!loggedIn}>
-          <Stack.Screen name="sign-in" />
-          <Stack.Screen name="sign-up" />
+          <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+          <Stack.Screen name="sign-up" options={{ headerShown: false }} />
         </Stack.Protected>
       </Stack>
     </>

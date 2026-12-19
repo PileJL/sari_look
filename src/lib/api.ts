@@ -35,6 +35,11 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   });
 
   const body = await response.json().catch(() => null);
+  if (response.status === 401) {
+    // Session expired or was revoked (e.g. password changed): the route
+    // guard sends the user back to the login screen.
+    void authClient.signOut();
+  }
   if (!response.ok) {
     throw new ApiError(body?.error ?? `Request failed (${response.status})`, response.status);
   }
