@@ -1,0 +1,11 @@
+# Only the API in server/ is deployed. Never upload secrets or the app.
+.env
+.env*
+**/.env
+**/.env*
+**/node_modules
+/src
+/assets
+/.expo
+/.claude
+/.vscode
