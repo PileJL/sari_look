@@ -1,6 +1,7 @@
 import { router, Stack } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, SectionList, StyleSheet, Text, TextInput, View } from "react-native";
+import { AskPanel } from "@/components/ask-panel";
 import { HeaderButton } from "@/components/header-button";
 import { Message } from "@/components/message";
 import { SyncStatus } from "@/components/sync-status";
@@ -126,6 +127,7 @@ export default function PriceList() {
           )
         }
       />
+      {hasItems ? <AskPanel /> : null}
     </>
   );
 }

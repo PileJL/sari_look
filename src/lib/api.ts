@@ -18,12 +18,13 @@ export class ApiError extends Error {
   }
 }
 
-/** Authenticated JSON request to the SariLook API. */
+/** Authenticated request to the SariLook API; the response is JSON. */
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const cookie = await authClient.getCookie();
   if (cookie) headers.set("Cookie", cookie);
-  if (init.body && !headers.has("Content-Type")) {
+  // String bodies are JSON; FormData sets its own multipart type.
+  if (typeof init.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 

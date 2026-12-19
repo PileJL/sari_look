@@ -34,7 +34,13 @@
         }
       ],
       "expo-secure-store",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "SariLook uses the microphone while you hold the button to ask a price."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

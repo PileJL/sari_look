@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { auth } from "./auth.js";
 import { db } from "./db/index.js";
 import { requireSession } from "./middleware/require-session.js";
+import { askRoutes } from "./routes/ask.js";
 import { categoryRoutes } from "./routes/categories.js";
 import { itemRoutes } from "./routes/items.js";
 
@@ -28,6 +29,7 @@ app.get("/api/me", requireSession, (c) => {
 
 app.route("/api/categories", categoryRoutes);
 app.route("/api/items", itemRoutes);
+app.route("/api/ask", askRoutes);
 
 app.notFound((c) => c.json({ error: "Not found" }, 404));
 
