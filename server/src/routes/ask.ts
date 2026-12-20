@@ -2,7 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { db } from "../db/index.js";
 import { items } from "../db/schema.js";
-import { LookupBusyError, lookUpPrices } from "../lib/voice-lookup.js";
+import { LookupBusyError, LookupUnavailableError, lookUpPrices } from "../lib/voice-lookup.js";
 import { type AuthEnv, requireSession } from "../middleware/require-session.js";
 
 // Vercel caps request bodies at 4.5 MB. A 15-second clip is far smaller than this.
@@ -65,6 +65,9 @@ export const askRoutes = new Hono<AuthEnv>()
       );
       return c.json(result);
     } catch (error) {
+      if (error instanceof LookupUnavailableError) {
+        return c.json({ error: "The AI is busy right now. Try again in a few seconds." }, 503);
+      }
       if (error instanceof LookupBusyError) {
         return c.json({ error: "Too many questions right now. Wait a minute and try again." }, 429);
       }

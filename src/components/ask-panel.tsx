@@ -7,7 +7,7 @@ import {
 } from "expo-audio";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { radius, spacing, useColors } from "@/constants/theme";
 import { errorMessage } from "@/lib/errors";
@@ -17,6 +17,7 @@ import {
   askByVoice,
   MAX_RECORDING_MS,
   MIN_RECORDING_MS,
+  openVoiceInstall,
   recordingOptions,
   speak,
   spokenAnswer,
@@ -37,6 +38,13 @@ export function AskPanel() {
   const recorder = useAudioRecorder(recordingOptions);
   const recorderState = useAudioRecorderState(recorder, 250);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  // Android phones without a Filipino voice speak English; offer to install one.
+  const [missingVoice, setMissingVoice] = useState(false);
+
+  async function say(text: string) {
+    const filipino = await speak(text);
+    setMissingVoice(Platform.OS === "android" && !filipino);
+  }
 
   // Press state lives in refs: press-in and press-out race with the async recorder.
   const holding = useRef(false);
@@ -109,7 +117,7 @@ export function AskPanel() {
       const result = await askByVoice(uri);
       const spoken = spokenAnswer(result);
       setPhase({ kind: "answer", result, spoken });
-      void speak(spoken);
+      void say(spoken);
     } catch (error) {
       if (__DEV__) console.warn("Voice lookup failed", error);
       setPhase({ kind: "note", text: errorMessage(error), isError: true });
@@ -127,7 +135,12 @@ export function AskPanel() {
         { backgroundColor: colors.surface, borderColor: colors.border, paddingBottom: insets.bottom + spacing.md },
       ]}
     >
-      <Output phase={phase} onDismiss={() => setPhase({ kind: "idle" })} />
+      <Output
+        phase={phase}
+        missingVoice={missingVoice}
+        onRepeat={(text) => void say(text)}
+        onDismiss={() => setPhase({ kind: "idle" })}
+      />
 
       <Pressable
         accessibilityRole="button"
@@ -155,7 +168,14 @@ export function AskPanel() {
   );
 }
 
-function Output({ phase, onDismiss }: { phase: Phase; onDismiss: () => void }) {
+type OutputProps = {
+  phase: Phase;
+  missingVoice: boolean;
+  onRepeat: (text: string) => void;
+  onDismiss: () => void;
+};
+
+function Output({ phase, missingVoice, onRepeat, onDismiss }: OutputProps) {
   const colors = useColors();
 
   if (phase.kind === "idle") return null;
@@ -176,7 +196,7 @@ function Output({ phase, onDismiss }: { phase: Phase; onDismiss: () => void }) {
         <Text style={[styles.transcript, { color: colors.textMuted }]} numberOfLines={2}>
           {result.transcript ? `"${result.transcript}"` : "Didn't catch that."}
         </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Say it again" hitSlop={8} onPress={() => void speak(spoken)}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Say it again" hitSlop={8} onPress={() => onRepeat(spoken)}>
           <Text style={[styles.link, { color: colors.primary }]}>Repeat</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Close answer" hitSlop={8} onPress={onDismiss}>
@@ -209,6 +229,20 @@ function Output({ phase, onDismiss }: { phase: Phase; onDismiss: () => void }) {
         ))}
         </ScrollView>
       )}
+
+      {missingVoice ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint="Opens your phone's voice settings to download the Filipino voice"
+          hitSlop={8}
+          onPress={() => void openVoiceInstall()}
+        >
+          <Text style={[styles.voiceHint, { color: colors.textMuted }]}>
+            Sounds too English?{" "}
+            <Text style={[styles.link, { color: colors.primary }]}>Install the Filipino voice</Text>
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -234,6 +268,7 @@ const styles = StyleSheet.create({
   answerTop: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
   transcript: { flex: 1, fontSize: 14, fontStyle: "italic" },
   link: { fontSize: 15, fontWeight: "600" },
+  voiceHint: { fontSize: 14 },
   notFound: { fontSize: 17, fontWeight: "600" },
   matches: { maxHeight: 240 },
   matchesContent: { gap: spacing.sm },

@@ -20,6 +20,9 @@ export type LookupResult = {
 /** Gemini's quota (free tier) ran out for now. */
 export class LookupBusyError extends Error {}
 
+/** Gemini is overloaded or down, even after a retry. */
+export class LookupUnavailableError extends Error {}
+
 const ai = new GoogleGenAI({
   apiKey: env.GEMINI_API_KEY,
   // responseJsonSchema and thinkingConfig are v1beta fields.
@@ -33,11 +36,12 @@ const instructions = `You work at a Filipino sari-sari store. You hear a short v
 You get the store's item list, one item per line as "number: name, variant". Find the items the person is asking about and return their numbers.
 
 Rules:
-- If they say a specific size or variant ("litro", "1L", "maliit", "malaki", "sachet"), return only that variant.
-- If they don't say which variant, return every variant of that product.
+- First write the transcript exactly as heard. Then decide which product they mean (brand or kind). Understand brand nicknames, Tagalog words and mispronunciations.
+- If they say a size or variant, pick the variant of that product that fits it best. Customers often describe the size instead of saying the label (for example a word for big or small), so match by meaning, not spelling.
+- If they don't say which variant, or you can't tell which one they mean, return every variant of that product. If the product is in the list, never return an empty list just because their size word isn't written there.
 - If they ask about several products, return the items for each one.
-- Understand brand nicknames, Tagalog words and mispronunciations, but only return items that really are what they asked for. Never return a different product just because nothing matched.
-- If nothing in the list matches, return an empty list.
+- Only return items that really are the product they asked for. Never return a different product just because nothing matched.
+- If the product isn't in the list at all, return an empty list.
 - transcript: exactly what they said.
 - asked: the product or products they asked about, short, in their words (e.g. "Milo", "Coke at yelo").`;
 
@@ -69,9 +73,8 @@ export async function lookUpPrices(
     .map((item, index) => `${index + 1}: ${item.name}${item.variant ? `, ${item.variant}` : ""}`)
     .join("\n");
 
-  let text: string | undefined;
-  try {
-    const response = await ai.models.generateContent({
+  const request = () =>
+    ai.models.generateContent({
       model,
       contents: [
         {
@@ -90,9 +93,22 @@ export async function lookUpPrices(
         temperature: 0,
       },
     });
+
+  let text: string | undefined;
+  try {
+    let response;
+    try {
+      response = await request();
+    } catch (error) {
+      // "Model overloaded" (503) and other server hiccups are usually gone a moment later.
+      if (!(error instanceof ApiError && error.status >= 500)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      response = await request();
+    }
     text = response.text;
   } catch (error) {
     if (error instanceof ApiError && error.status === 429) throw new LookupBusyError("Gemini quota reached");
+    if (error instanceof ApiError && error.status >= 500) throw new LookupUnavailableError("Gemini unavailable");
     throw error;
   }
 
