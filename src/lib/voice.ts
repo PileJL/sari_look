@@ -31,6 +31,8 @@ export const recordingOptions: RecordingOptions = {
   sampleRate: 16_000,
   numberOfChannels: 1,
   bitRate: 32_000,
+  // Voice level, so the listening screen moves when someone talks.
+  isMeteringEnabled: true,
   android: { extension: ".aac", outputFormat: "aac_adts", audioEncoder: "aac" },
 };
 

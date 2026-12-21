@@ -1,7 +1,8 @@
 import { router } from "expo-router";
-import { useState } from "react";
-import { Alert } from "react-native";
-import { Button, ErrorText, FormBody, TextField } from "@/components/form";
+import * as Haptics from "expo-haptics";
+import { useRef, useState } from "react";
+import { Alert, type TextInputInstance } from "react-native";
+import { Button, type FormNotice, FormBody, Notice, TextField } from "@/components/form";
 import { errorMessage } from "@/lib/errors";
 import { type Category, useDeleteCategory, useSaveCategory } from "@/lib/store-data";
 
@@ -9,15 +10,27 @@ export function CategoryForm({ category }: { category?: Category }) {
   const save = useSaveCategory(category?.id);
   const remove = useDeleteCategory(category?.id ?? "");
   const [name, setName] = useState(category?.name ?? "");
-  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<FormNotice | null>(null);
+  const nameInput = useRef<TextInputInstance>(null);
+
+  function setError(text: string) {
+    setNotice({ kind: "error", text, id: Date.now() });
+  }
 
   async function handleSave() {
     if (save.isPending) return;
     if (!name.trim()) return setError("Enter the category name.");
-    setError(null);
+    setNotice(null);
+    const saved = name.trim();
     try {
-      await save.mutateAsync(name);
-      router.back();
+      await save.mutateAsync(saved);
+      if (category) return router.back();
+
+      // Adding: stay here so the next category can be typed right away.
+      setName("");
+      setNotice({ kind: "success", text: `Added category "${saved}"`, id: Date.now() });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      nameInput.current?.focus();
     } catch (saveError) {
       setError(errorMessage(saveError));
     }
@@ -48,7 +61,9 @@ export function CategoryForm({ category }: { category?: Category }) {
 
   return (
     <FormBody>
+      <Notice notice={notice} />
       <TextField
+        ref={nameInput}
         label="Category name"
         value={name}
         onChangeText={setName}
@@ -56,8 +71,9 @@ export function CategoryForm({ category }: { category?: Category }) {
         autoFocus
         returnKeyType="done"
         onSubmitEditing={handleSave}
+        // When adding, keep the keyboard up after "done" so the next name can be typed.
+        submitBehavior={category ? "blurAndSubmit" : "submit"}
       />
-      <ErrorText message={error} />
       <Button title={category ? "Save" : "Add category"} onPress={handleSave} loading={save.isPending} />
       {category ? (
         <Button title="Delete category" variant="danger" onPress={handleDelete} loading={remove.isPending} />

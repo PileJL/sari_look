@@ -1,7 +1,5 @@
 import { useNetworkState } from "expo-network";
 import { useEffect, useState } from "react";
-import { StyleSheet, Text } from "react-native";
-import { spacing, useColors } from "@/constants/theme";
 
 function timeAgo(timestamp: number, now: number) {
   const minutes = Math.floor((now - timestamp) / 60_000);
@@ -13,8 +11,8 @@ function timeAgo(timestamp: number, now: number) {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
-/** Tells the user whether the prices on screen are fresh. */
-export function SyncStatus({
+/** Says whether the prices on screen are fresh, e.g. "Updated 5 min ago" or "Offline · saved 2 hr ago". */
+export function useSyncStatus({
   updatedAt,
   isFetching,
   hasError,
@@ -22,8 +20,7 @@ export function SyncStatus({
   updatedAt: number;
   isFetching: boolean;
   hasError: boolean;
-}) {
-  const colors = useColors();
+}): { text: string; warn: boolean } | null {
   const network = useNetworkState();
   const [now, setNow] = useState(() => Date.now());
 
@@ -36,24 +33,8 @@ export function SyncStatus({
   const offline = network.isConnected === false || network.isInternetReachable === false;
   const age = updatedAt ? timeAgo(updatedAt, now) : null;
 
-  let text: string;
-  let warn = false;
-  if (offline) {
-    text = age ? `Offline · showing prices saved ${age}` : "Offline";
-    warn = true;
-  } else if (isFetching) {
-    text = "Updating…";
-  } else if (hasError) {
-    text = age ? `Couldn't update · showing prices saved ${age}` : "Couldn't update";
-    warn = true;
-  } else {
-    text = age ? `Updated ${age}` : "";
-  }
-
-  if (!text) return null;
-  return <Text style={[styles.text, { color: warn ? colors.danger : colors.textMuted }]}>{text}</Text>;
+  if (offline) return { text: age ? `Offline · saved ${age}` : "Offline", warn: true };
+  if (isFetching) return { text: "Updating…", warn: false };
+  if (hasError) return { text: age ? `Couldn't update · saved ${age}` : "Couldn't update", warn: true };
+  return age ? { text: `Updated ${age}`, warn: false } : null;
 }
-
-const styles = StyleSheet.create({
-  text: { fontSize: 13, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
-});

@@ -1,10 +1,12 @@
 import { router } from "expo-router";
-import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from "react-native";
-import { Button, ErrorText, FormBody, TextField } from "@/components/form";
-import { radius, spacing, useColors } from "@/constants/theme";
+import * as Haptics from "expo-haptics";
+import { useRef, useState } from "react";
+import { Alert, StyleSheet, Switch, Text, type TextInputInstance, View } from "react-native";
+import { Button, type FormNotice, FormBody, Notice, TextField } from "@/components/form";
+import { SelectField } from "@/components/select-field";
+import { spacing, useColors } from "@/constants/theme";
 import { errorMessage } from "@/lib/errors";
-import { type Item, itemLabel, useCategories, useDeleteItem, useSaveItem } from "@/lib/store-data";
+import { formatPrice, type Item, itemLabel, useCategories, useDeleteItem, useSaveItem } from "@/lib/store-data";
 
 const NO_CATEGORY = "";
 
@@ -15,7 +17,7 @@ function parsePrice(text: string): number | null {
   return Number(cleaned);
 }
 
-export function ItemForm({ item }: { item?: Item }) {
+export function ItemForm({ item, defaultCategoryId }: { item?: Item; defaultCategoryId?: string }) {
   const colors = useColors();
   const { data: categories = [] } = useCategories();
   const save = useSaveItem(item?.id);
@@ -24,9 +26,14 @@ export function ItemForm({ item }: { item?: Item }) {
   const [name, setName] = useState(item?.name ?? "");
   const [variant, setVariant] = useState(item?.variant ?? "");
   const [price, setPrice] = useState(item ? String(item.price) : "");
-  const [categoryId, setCategoryId] = useState(item?.categoryId ?? NO_CATEGORY);
+  const [categoryId, setCategoryId] = useState(item?.categoryId ?? defaultCategoryId ?? NO_CATEGORY);
   const [isAvailable, setIsAvailable] = useState(item?.isAvailable ?? true);
-  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<FormNotice | null>(null);
+  const nameInput = useRef<TextInputInstance>(null);
+
+  function setError(text: string) {
+    setNotice({ kind: "error", text, id: Date.now() });
+  }
 
   async function handleSave() {
     if (save.isPending) return;
@@ -34,16 +41,30 @@ export function ItemForm({ item }: { item?: Item }) {
     const parsedPrice = parsePrice(price);
     if (parsedPrice === null) return setError("Enter a valid price, like 75 or 12.50.");
 
-    setError(null);
+    setNotice(null);
+    const values = {
+      name: name.trim(),
+      variant: variant.trim() || null,
+      price: parsedPrice,
+      categoryId: categoryId === NO_CATEGORY ? null : categoryId,
+      isAvailable,
+    };
     try {
-      await save.mutateAsync({
-        name,
-        variant: variant.trim() || null,
-        price: parsedPrice,
-        categoryId: categoryId === NO_CATEGORY ? null : categoryId,
-        isAvailable,
+      await save.mutateAsync(values);
+      if (item) return router.back();
+
+      // Adding: stay here so the next item can be typed right away.
+      // Category and availability stay as they are, since items are often added a shelf at a time.
+      setName("");
+      setVariant("");
+      setPrice("");
+      setNotice({
+        kind: "success",
+        text: `Added ${itemLabel(values)} · ${formatPrice(values.price)}`,
+        id: Date.now(),
       });
-      router.back();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      nameInput.current?.focus();
     } catch (saveError) {
       // Keep everything typed so the user can fix it and try again.
       setError(errorMessage(saveError));
@@ -71,7 +92,8 @@ export function ItemForm({ item }: { item?: Item }) {
 
   return (
     <FormBody>
-      <TextField label="Item name" value={name} onChangeText={setName} placeholder="Red Horse" autoFocus={!item} />
+      <Notice notice={notice} />
+      <TextField ref={nameInput} label="Item name" value={name} onChangeText={setName} placeholder="Red Horse" autoFocus={!item} />
       <TextField label="Variant (optional)" value={variant} onChangeText={setVariant} placeholder="1L, 500ml, Calamansi…" />
       <TextField
         label="Price (₱)"
@@ -81,19 +103,15 @@ export function ItemForm({ item }: { item?: Item }) {
         keyboardType="decimal-pad"
       />
 
-      <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.text }]}>Category</Text>
-        <View style={styles.chips} accessibilityRole="radiogroup">
-          {[{ id: NO_CATEGORY, name: "No category" }, ...categories].map((category) => (
-            <Chip
-              key={category.id}
-              label={category.name}
-              selected={categoryId === category.id}
-              onPress={() => setCategoryId(category.id)}
-            />
-          ))}
-        </View>
-      </View>
+      <SelectField
+        label="Category"
+        value={categoryId}
+        onChange={setCategoryId}
+        options={[
+          ...categories.map((category) => ({ value: category.id, label: category.name })),
+          { value: NO_CATEGORY, label: "No category" },
+        ]}
+      />
 
       <View style={styles.row}>
         <View style={styles.rowText}>
@@ -109,39 +127,14 @@ export function ItemForm({ item }: { item?: Item }) {
         />
       </View>
 
-      <ErrorText message={error} />
       <Button title={item ? "Save changes" : "Add item"} onPress={handleSave} loading={save.isPending} />
       {item ? <Button title="Delete item" variant="danger" onPress={handleDelete} loading={remove.isPending} /> : null}
     </FormBody>
   );
 }
 
-function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  const colors = useColors();
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected }}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.chip,
-        {
-          backgroundColor: selected ? colors.primary : colors.surface,
-          borderColor: selected ? colors.primary : colors.border,
-          opacity: pressed ? 0.7 : 1,
-        },
-      ]}
-    >
-      <Text style={[styles.chipText, { color: selected ? colors.primaryText : colors.text }]}>{label}</Text>
-    </Pressable>
-  );
-}
 
 const styles = StyleSheet.create({
-  field: { gap: spacing.sm },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  chip: { borderWidth: 1, borderRadius: radius.lg, paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
-  chipText: { fontSize: 15, fontWeight: "600" },
   label: { fontSize: 14, fontWeight: "600" },
   hint: { fontSize: 13 },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md },
