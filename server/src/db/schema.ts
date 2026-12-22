@@ -1,12 +1,15 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   boolean,
+  check,
+  index,
   integer,
   numeric,
   pgTable,
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema.js";
@@ -62,6 +65,66 @@ export const items = pgTable(
     unique("items_user_name_variant_unique")
       .on(table.userId, table.name, table.variant)
       .nullsNotDistinct(),
+  ],
+);
+
+// People who owe the store. Each name appears once per store, ignoring capital letters:
+// "aling nena" and "Aling Nena" are the same person. The API trims and collapses spaces.
+export const debtors = pgTable(
+  "debtors",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    ...timestamps,
+  },
+  (table) => [uniqueIndex("debtors_user_name_unique").on(table.userId, sql`lower(${table.name})`)],
+);
+
+// One row per item taken on credit. The item's name, variant and price are copied
+// at the time, so the debt stays the same when the price list changes later.
+export const debtEntries = pgTable(
+  "debt_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    debtorId: uuid("debtor_id")
+      .notNull()
+      .references(() => debtors.id, { onDelete: "cascade" }),
+    itemName: text("item_name").notNull(),
+    variant: text("variant"),
+    unitPrice: numeric("unit_price", { precision: 10, scale: 2 }).notNull(),
+    qty: integer("qty").notNull(),
+    totalPrice: numeric("total_price", { precision: 12, scale: 2 }).notNull(),
+    takenAt: timestamp("taken_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("debt_entries_debtor_idx").on(table.debtorId),
+    check("debt_entries_qty_positive", sql`${table.qty} > 0`),
+  ],
+);
+
+// Money paid back. Balance = sum of entries − sum of payments, and the API never lets it go below zero.
+export const debtPayments = pgTable(
+  "debt_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    debtorId: uuid("debtor_id")
+      .notNull()
+      .references(() => debtors.id, { onDelete: "cascade" }),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    paidAt: timestamp("paid_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("debt_payments_debtor_idx").on(table.debtorId),
+    check("debt_payments_amount_positive", sql`${table.amount} > 0`),
   ],
 );
 

@@ -5,6 +5,7 @@ import { db } from "./db/index.js";
 import { requireSession } from "./middleware/require-session.js";
 import { askRoutes } from "./routes/ask.js";
 import { categoryRoutes } from "./routes/categories.js";
+import { debtorRoutes } from "./routes/debtors.js";
 import { itemRoutes } from "./routes/items.js";
 
 const app = new Hono();
@@ -30,6 +31,7 @@ app.get("/api/me", requireSession, (c) => {
 app.route("/api/categories", categoryRoutes);
 app.route("/api/items", itemRoutes);
 app.route("/api/ask", askRoutes);
+app.route("/api/debtors", debtorRoutes);
 
 app.notFound((c) => c.json({ error: "Not found" }, 404));
 
