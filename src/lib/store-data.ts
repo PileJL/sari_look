@@ -30,7 +30,7 @@ export const formatPrice = (price: number) => peso.format(price);
 
 // Query keys include the store id, so one store's saved list can never
 // show up for another account on the same phone.
-function useStoreId() {
+export function useStoreId() {
   return authClient.useSession().data?.user.id;
 }
 
@@ -68,7 +68,7 @@ function useRefreshAll() {
     ]);
 }
 
-const json = (method: string, body?: unknown): RequestInit => ({
+export const json = (method: string, body?: unknown): RequestInit => ({
   method,
   body: body === undefined ? undefined : JSON.stringify(body),
 });

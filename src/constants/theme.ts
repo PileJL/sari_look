@@ -7,6 +7,8 @@ const light = {
   text: "#1A1C23",
   textMuted: "#7A7F8C",
   border: "#E7E9EF",
+  /** Search fields: a gray fill, so they don't look like the white cards. */
+  searchFill: "#E4E6EC",
   primary: "#F2621B",
   primaryText: "#FFFFFF",
   primarySoft: "#FFEFE5",
@@ -32,6 +34,7 @@ const dark: typeof light = {
   text: "#F2F3F5",
   textMuted: "#9399A6",
   border: "#2A2F38",
+  searchFill: "#262B34",
   primary: "#FF7A33",
   primaryText: "#FFFFFF",
   primarySoft: "#3A2316",

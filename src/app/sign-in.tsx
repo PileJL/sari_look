@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { Button, ErrorText, FormScreen, TextField } from "@/components/form";
+import { Button, ErrorText, FormScreen, PasswordField, TextField } from "@/components/form";
 import { authClient, authErrorMessage } from "@/lib/auth-client";
 
 export default function SignIn() {
@@ -37,11 +37,10 @@ export default function SignIn() {
         textContentType="emailAddress"
         returnKeyType="next"
       />
-      <TextField
+      <PasswordField
         label="Password"
         value={password}
         onChangeText={setPassword}
-        secureTextEntry
         autoComplete="current-password"
         textContentType="password"
         returnKeyType="go"

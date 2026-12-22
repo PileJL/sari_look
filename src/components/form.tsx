@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -20,15 +20,25 @@ import { radius, spacing, useColors } from "@/constants/theme";
 export function FormScreen({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   const colors = useColors();
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
-          <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-          {subtitle ? <Text style={[styles.subtitle, { color: colors.textMuted }]}>{subtitle}</Text> : null}
-          <View style={styles.fields}>{children}</View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <View style={[styles.backdrop, { backgroundColor: colors.background }]}>
+      {/* Two faint brand-colored circles in opposite corners, behind everything. */}
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <View style={[styles.glowTop, { backgroundImage: colors.gradient }]} />
+        <View style={[styles.ringBottom, { borderColor: colors.primary }]} />
+      </View>
+      <SafeAreaView style={{ flex: 1 }}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+            <View style={[styles.mark, { backgroundImage: colors.gradient, boxShadow: colors.heroShadow }]}>
+              <Icon name="store" size={28} color="#FFFFFF" />
+            </View>
+            <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+            {subtitle ? <Text style={[styles.subtitle, { color: colors.textMuted }]}>{subtitle}</Text> : null}
+            <View style={styles.fields}>{children}</View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -54,6 +64,40 @@ export function TextField({ label, ref, ...props }: TextInputProps & { label: st
         style={[styles.input, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border }]}
         {...props}
       />
+    </View>
+  );
+}
+
+/**
+ * Password input with an eye button to show or hide what's typed.
+ * Auto-capitalize and autocorrect are off, so the keyboard never changes the password.
+ */
+export function PasswordField({ label, ...props }: Omit<TextInputProps, "secureTextEntry"> & { label: string }) {
+  const colors = useColors();
+  const [visible, setVisible] = useState(false);
+  return (
+    <View style={styles.field}>
+      <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+      <View style={[styles.passwordBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <TextInput
+          placeholderTextColor={colors.textMuted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          spellCheck={false}
+          {...props}
+          secureTextEntry={!visible}
+          style={[styles.passwordInput, { color: colors.text }]}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+          onPress={() => setVisible((value) => !value)}
+          hitSlop={8}
+          style={({ pressed }) => [styles.eye, { opacity: pressed ? 0.5 : 1 }]}
+        >
+          <Icon name={visible ? "hide" : "show"} size={22} color={colors.textMuted} />
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -113,6 +157,9 @@ export function DoneButton({ onPress }: { onPress: () => void }) {
 
 export type FormNotice = { kind: "success" | "error"; text: string; id: number };
 
+/** A red notice. Each one gets a new id, so the same message twice still animates in again. */
+export const errorNotice = (text: string): FormNotice => ({ kind: "error", text, id: Date.now() });
+
 /** Result of the last save: green when it worked, red when it didn't. */
 export function Notice({ notice }: { notice: FormNotice | null }) {
   const colors = useColors();
@@ -135,6 +182,10 @@ export function Notice({ notice }: { notice: FormNotice | null }) {
 }
 
 const styles = StyleSheet.create({
+  backdrop: { flex: 1, overflow: "hidden" },
+  glowTop: { position: "absolute", width: 340, height: 340, borderRadius: 170, top: -170, right: -130, opacity: 0.14 },
+  ringBottom: { position: "absolute", width: 260, height: 260, borderRadius: 130, bottom: -120, left: -110, borderWidth: 28, opacity: 0.06 },
+  mark: { width: 56, height: 56, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", marginBottom: spacing.lg },
   screen: { flexGrow: 1, justifyContent: "center", padding: spacing.xl },
   title: { fontSize: 32, fontWeight: "800" },
   subtitle: { fontSize: 16, marginTop: spacing.sm },
@@ -143,6 +194,9 @@ const styles = StyleSheet.create({
   field: { gap: spacing.xs },
   label: { fontSize: 14, fontWeight: "600" },
   input: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md + 2, fontSize: 16 },
+  passwordBox: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderRadius: radius.md },
+  passwordInput: { flex: 1, paddingLeft: spacing.lg, paddingVertical: spacing.md + 2, fontSize: 16 },
+  eye: { paddingHorizontal: spacing.md, alignSelf: "stretch", justifyContent: "center" },
   button: { minHeight: 54, borderRadius: radius.md, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.lg },
   buttonText: { fontSize: 16, fontWeight: "700" },
   done: { fontSize: 17, fontWeight: "700" },

@@ -98,7 +98,7 @@ function sayItem(match: AskMatch) {
   return sayable(match.variant ? `${match.name} ${match.variant}` : match.name);
 }
 
-/** The sentence spoken back, in Taglish. */
+/** The sentence spoken back, in Taglish. The price comes first: "140 pesos ang Red Horse 1L." */
 export function spokenAnswer(result: AskResult) {
   const { matches, asked, transcript } = result;
   if (matches.length === 0) {
@@ -108,10 +108,10 @@ export function spokenAnswer(result: AskResult) {
   if (matches.length === 1) {
     const [match] = matches as [AskMatch];
     const outOfStock = match.isAvailable ? "" : " Pero wala itong stock ngayon.";
-    return `Ang ${sayItem(match)} ay ${sayPrice(match.price)}.${outOfStock}`;
+    return `${sayPrice(match.price)} ang ${sayItem(match)}.${outOfStock}`;
   }
   return matches
-    .map((match) => `${sayItem(match)}, ${sayPrice(match.price)}${match.isAvailable ? "" : ", walang stock"}.`)
+    .map((match) => `${sayPrice(match.price)} ang ${sayItem(match)}${match.isAvailable ? "" : ", walang stock"}.`)
     .join(" ");
 }
 

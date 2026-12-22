@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { Button, ErrorText, FormScreen, TextField } from "@/components/form";
+import { Button, ErrorText, FormScreen, PasswordField, TextField } from "@/components/form";
 import { authClient, authErrorMessage } from "@/lib/auth-client";
 
 export default function SignUp() {
@@ -54,20 +54,18 @@ export default function SignUp() {
         keyboardType="email-address"
         textContentType="emailAddress"
       />
-      <TextField
+      <PasswordField
         label="Password"
         value={password}
         onChangeText={setPassword}
-        secureTextEntry
         autoComplete="new-password"
         textContentType="newPassword"
         placeholder="At least 8 characters"
       />
-      <TextField
+      <PasswordField
         label="Confirm password"
         value={confirm}
         onChangeText={setConfirm}
-        secureTextEntry
         autoComplete="new-password"
         textContentType="newPassword"
         returnKeyType="go"

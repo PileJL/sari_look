@@ -22,7 +22,13 @@ const icons = {
   notFound: { ios: "questionmark.circle", android: "help" },
   check: { ios: "checkmark", android: "check" },
   expand: { ios: "chevron.down", android: "expand_more" },
+  show: { ios: "eye", android: "visibility" },
+  hide: { ios: "eye.slash", android: "visibility_off" },
   drag: { ios: "line.3.horizontal", android: "drag_indicator" },
+  person: { ios: "person.fill", android: "person" },
+  cash: { ios: "banknote", android: "payments" },
+  minus: { ios: "minus", android: "remove" },
+  trash: { ios: "trash", android: "delete" },
 } as const;
 
 export type IconName = keyof typeof icons;

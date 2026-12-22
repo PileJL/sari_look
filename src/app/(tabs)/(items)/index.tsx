@@ -1,17 +1,18 @@
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/icon";
 import { ItemRow } from "@/components/item-row";
 import { Message } from "@/components/message";
+import { SearchField } from "@/components/search-field";
 import { useSyncStatus } from "@/components/sync-status";
 import { useTabBarSpace } from "@/components/tab-bar";
 import { radius, spacing, useColors, useTint } from "@/constants/theme";
 import { authClient } from "@/lib/auth-client";
 import { type CategorySummary, NO_CATEGORY_ID, searchItems, summarize } from "@/lib/categories";
 import { errorMessage } from "@/lib/errors";
-import { type Category, formatPrice, type Item, useCategories, useItems } from "@/lib/store-data";
+import { type Category, type Item, useCategories, useItems } from "@/lib/store-data";
 
 type Row =
   | { kind: "pair"; key: string; cards: { summary: CategorySummary; index: number }[] }
@@ -82,23 +83,7 @@ export default function ItemsHome() {
       <Hero itemCount={itemCount} categoryCount={categoryCount} items={items} categoriesError={!!categories.error} />
 
       {itemCount > 0 ? (
-        <View style={[styles.search, { backgroundColor: colors.surface, boxShadow: colors.cardShadow }]}>
-          <Icon name="search" size={20} color={colors.textMuted} />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search all items"
-            placeholderTextColor={colors.textMuted}
-            autoCorrect={false}
-            returnKeyType="search"
-            style={[styles.searchInput, { color: colors.text }]}
-          />
-          {searching ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8} onPress={() => setSearch("")}>
-              <Icon name="close" size={18} color={colors.textMuted} />
-            </Pressable>
-          ) : null}
-        </View>
+        <SearchField value={search} onChangeText={setSearch} placeholder="Search all items" />
       ) : null}
 
       {itemCount > 0 || categoryCount > 0 ? (
@@ -236,44 +221,41 @@ function Hero({
   );
 }
 
-function priceRange({ minPrice, maxPrice }: CategorySummary) {
-  if (minPrice === null || maxPrice === null) return "No items yet";
-  if (minPrice === maxPrice) return formatPrice(minPrice);
-  return `${formatPrice(minPrice)} – ${formatPrice(maxPrice)}`;
-}
-
 function CategoryCard({ summary, index }: { summary: CategorySummary; index: number }) {
   const colors = useColors();
   const tint = useTint(index);
   const none = summary.id === NO_CATEGORY_ID;
+  const soft = none ? colors.surfaceMuted : tint.soft;
+  const strong = none ? colors.textMuted : tint.strong;
+  const countText = summary.count === 0 ? "No items yet" : `${summary.count} item${summary.count === 1 ? "" : "s"}`;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${summary.name}, ${summary.count} item${summary.count === 1 ? "" : "s"}`}
+      accessibilityLabel={`${summary.name}, ${countText}`}
       onPress={() => router.push({ pathname: "/category/[id]", params: { id: summary.id } })}
       style={({ pressed }) => [
         styles.card,
         { backgroundColor: colors.surface, boxShadow: colors.cardShadow, opacity: pressed ? 0.7 : 1 },
       ]}
     >
+      {/* Soft corner shape in the category's color, behind the icon and arrow. */}
+      <View style={[styles.cardBlob, { backgroundColor: soft }]} />
+
       <View style={styles.cardTop}>
-        <View style={[styles.cardIcon, { backgroundColor: none ? colors.surfaceMuted : tint.soft }]}>
-          <Icon name={none ? "folder" : "tag"} size={18} color={none ? colors.textMuted : tint.strong} />
+        <View style={[styles.cardIcon, { backgroundColor: soft }]}>
+          <Icon name={none ? "folder" : "tag"} size={22} color={strong} />
         </View>
+        <View style={[styles.cardArrow, { backgroundColor: colors.surface }]}>
+          <Icon name="chevron" size={14} color={strong} />
+        </View>
+      </View>
+
+      <View style={styles.cardBottom}>
         <Text style={[styles.cardName, { color: colors.text }]} numberOfLines={2}>
           {summary.name}
         </Text>
-      </View>
-      <Text style={[styles.cardCount, { color: colors.text }]}>
-        {summary.count}
-        <Text style={[styles.cardUnit, { color: colors.textMuted }]}> item{summary.count === 1 ? "" : "s"}</Text>
-      </Text>
-      <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
-        <Text style={[styles.cardRange, { color: colors.textMuted }]} numberOfLines={1}>
-          {priceRange(summary)}
-        </Text>
-        <Icon name="chevron" size={16} color={colors.textMuted} />
+        <Text style={[styles.cardCount, { color: colors.textMuted }]}>{countText}</Text>
       </View>
     </Pressable>
   );
@@ -323,33 +305,18 @@ const styles = StyleSheet.create({
   heroButtonGhost: { backgroundColor: "rgba(255, 255, 255, 0.2)" },
   heroButtonText: { fontSize: 15, fontWeight: "700" },
 
-  search: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md + 2,
-    minHeight: 50,
-  },
-  searchInput: { flex: 1, fontSize: 16, paddingVertical: spacing.sm },
 
   sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.xs },
   sectionTitle: { fontSize: 18, fontWeight: "800" },
   link: { fontSize: 14, fontWeight: "700" },
 
   pair: { flexDirection: "row", gap: spacing.md },
-  card: { flex: 1, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md },
-  cardTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 36 },
-  cardIcon: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
-  cardName: { flex: 1, fontSize: 15, fontWeight: "700" },
-  cardCount: { fontSize: 30, fontWeight: "800", fontVariant: ["tabular-nums"] },
-  cardUnit: { fontSize: 14, fontWeight: "600" },
-  cardFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: spacing.sm,
-  },
-  cardRange: { flex: 1, fontSize: 12, fontWeight: "600" },
+  card: { flex: 1, minHeight: 148, borderRadius: radius.lg, padding: spacing.lg, justifyContent: "space-between", overflow: "hidden" },
+  cardBlob: { position: "absolute", width: 120, height: 120, borderRadius: 60, top: -52, right: -44, opacity: 0.6 },
+  cardTop: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
+  cardIcon: { width: 46, height: 46, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  cardArrow: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  cardBottom: { gap: 2, marginTop: spacing.lg },
+  cardName: { fontSize: 17, fontWeight: "800", lineHeight: 22 },
+  cardCount: { fontSize: 13, fontWeight: "600", fontVariant: ["tabular-nums"] },
 });

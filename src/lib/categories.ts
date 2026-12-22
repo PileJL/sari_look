@@ -7,8 +7,6 @@ export type CategorySummary = {
   id: string;
   name: string;
   count: number;
-  minPrice: number | null;
-  maxPrice: number | null;
 };
 
 /** Does the item belong to this category card? Items whose category was deleted count as "No category". */
@@ -23,17 +21,13 @@ export function summarize(items: Item[], categories: Category[]): CategorySummar
     id: category.id,
     name: category.name,
     count: 0,
-    minPrice: null,
-    maxPrice: null,
   }));
-  const none: CategorySummary = { id: NO_CATEGORY_ID, name: "No category", count: 0, minPrice: null, maxPrice: null };
+  const none: CategorySummary = { id: NO_CATEGORY_ID, name: "No category", count: 0 };
   const byId = new Map(summaries.map((summary) => [summary.id, summary]));
 
   for (const item of items) {
     const summary = (item.categoryId && byId.get(item.categoryId)) || none;
     summary.count += 1;
-    summary.minPrice = summary.minPrice === null ? item.price : Math.min(summary.minPrice, item.price);
-    summary.maxPrice = summary.maxPrice === null ? item.price : Math.max(summary.maxPrice, item.price);
   }
   return none.count > 0 ? [...summaries, none] : summaries;
 }

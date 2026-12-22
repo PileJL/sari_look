@@ -57,6 +57,9 @@ function RootNavigator() {
           <Stack.Screen name="items/[id]" options={{ title: "Edit item", presentation: "modal" }} />
           <Stack.Screen name="categories/new" options={{ title: "Add category", presentation: "modal" }} />
           <Stack.Screen name="categories/[id]" options={{ title: "Rename category", presentation: "modal" }} />
+          <Stack.Screen name="debt/new" options={{ title: "Add utang", presentation: "modal" }} />
+          <Stack.Screen name="debt/pay" options={{ title: "Bayad", presentation: "modal" }} />
+          <Stack.Screen name="debtors/[id]" options={{ title: "Edit person", presentation: "modal" }} />
         </Stack.Protected>
         <Stack.Protected guard={!loggedIn}>
           <Stack.Screen name="sign-in" options={{ headerShown: false }} />
